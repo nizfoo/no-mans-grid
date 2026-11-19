@@ -738,7 +738,7 @@ function nextField(){
 // missions 1-50 climb from 5×5 to 9×9; after that the size is drawn at random, leaning large
 // Missions 1-50 use hand-picked boards: graded by the solver, then ordered so difficulty climbs smoothly within each board size
 const MISSION_SEEDS=[5007, 5009, 5015, 5505, 5429, 5596, 5521, 5543, 6392, 6189, 6120, 6209, 6406, 6099, 6378, 6089, 6053, 6574, 7542, 7376, 7380, 7557, 7590, 7235, 7298, 7297, 7250, 7269, 7381, 7076, 8385, 8581, 8030, 8225, 8148, 8040, 8400, 8052, 8486, 8354, 8093, 8165, 9334, 9293, 9202, 9310, 9590, 9085, 9254, 9410];
-const BUILD='32 · smarter sappers';
+const BUILD='33 · auto hold';
 const GRADES=['','I','II','III','IV','V','VI'];
 // after 50: a steady mix of grade III, IV and V
 function lateTarget(m){const r=mulberry32(m*977+5)();return r<.4?3:r<.8?4:5;}
@@ -756,7 +756,7 @@ let field=store.get('mission',1),N=sizeFor(field);
 if(mode==='daily')N=7;
 let P,cells,markT,markAt,seq=0,roster,lostNames,terr,wx,phase='play',undo=[],sappers=[],troops=null,fx=[],ripples=[],embers=[],ponds=[],banner=null;
 let holding=store.get('hold',true),wounded=[],casualties=[],bearers=null,uncut=new Set(),grade=1,fieldEdited=false,startTrio='',arming=false,lob=null;
-let t0=null,elapsed=0,timerId=null,geom={},staticLayer=null,outcome=null,doneHold=0,stallT=0,chargeEnd=0;
+let t0=null,elapsed=0,timerId=null,geom={},staticLayer=null,outcome=null,doneHold=0,stallT=0,chargeEnd=0,sentWork=false,caughtT=0;
 // cells: 0 empty, 1 marked clear (waiting on a sapper), 2 flag, 4 crater, 5 staked by a sapper
 
 function cellName(i){return LETTERS[i%N]+(((i/N)|0)+1);}
@@ -1159,7 +1159,7 @@ $('dailyBtn').onclick=()=>{if(phase==='charge')return;if(mode==='daily'){$('page
 $('coBtn').onclick=showCompany;
 $('briefBtn').onclick=()=>showOnboarding();
 $('holdBtn').onclick=()=>{
-  if(phase!=='play')return;holding=!holding;store.set('hold',holding);haptic(holding?'heavy':undefined);hud();draw();
+  if(phase!=='play')return;holding=!holding;store.set('hold',holding);sentWork=false;caughtT=0;haptic(holding?'heavy':undefined);hud();draw();
   if(holding&&!store.get('holdTip',false)){store.set('holdTip',true);toast('Sappers hold where they stand. Mark and fix freely, then tap Go to send them.',4200);}
   else toast(holding?'Hold. Sappers stand fast.':'Go. Sappers moving.',1400);
 };
@@ -1195,7 +1195,7 @@ function reachFrom(s,targets){
 }
 function pathTo(m,i){const p=[];for(let k=i;k!==m.start&&k>=0;k=m.prev[k])p.push(k);return p.reverse();}
 function claimed(i){return sappers.some(s=>s.alive&&s.job===i);}
-function startJob(s,i,p){
+function startJob(s,i,p){sentWork=true;
   s.job=i;s.state='move';s.returning=false;s.pts=[];s.wp=[];
   for(const j of p){if(j>=N*N){const c=j-N*N;s.pts.push([geom.x0+c*geom.cell+geom.cell/2,trenchY()]);s.wp.push(-2-c);}else{s.pts.push(cellXY(j));s.wp.push(j);}}
 }
@@ -1211,8 +1211,21 @@ function moveSapper(s,dt){
     else{s.x+=dx/d*dist;s.y+=dy/d*dist;dist=0;}}
   if(!s.pts.length){if(s.cutCol>=0){s.state='work';s.workT=0;}else if(s.returning||s.job<0){s.returning=false;s.state='idle';}else{s.state='work';s.workT=0;}}
 }
+function setHold(why){
+  if(holding||phase!=='play')return;holding=true;store.set('hold',true);sentWork=false;caughtT=0;hud();draw();
+  if(why==='caught'){const n=store.get('autoHoldTips',0);if(n<2){store.set('autoHoldTips',n+1);toast('All marks cleared. Sappers holding. Mark more, then tap Go.',3200);}else toast('Marks cleared. Holding.',1300);}
+}
+function fieldDone(dt,blank,pend){
+  const busy=sappers.some(s=>s.alive&&s.state!=='idle');
+  if(!blank&&!busy&&!bearers&&!casualties.length&&(!holding||!pend)){doneHold+=dt;if(doneHold>(pend?2.2:0.9))startCharge();}
+  else doneHold=0;
+  return busy;
+}
 function sapperTick(dt){
-  if(phase!=='play'||holding)return; // on Hold: nobody moves, probes or takes a new mark
+  if(phase!=='play')return;
+  if(holding){ // on Hold: nobody moves, probes or takes a new mark; a fully mapped field still goes
+    let blank=0,pend=0;for(const v of cells){if(v===0)blank++;else if(v===1)pend++;}
+    fieldDone(dt,blank,pend);return;}
   const idle=sappers.filter(s=>s.alive&&s.state==='idle');
   if(idle.length){
     const pend=[],now=performance.now();for(let i=0;i<N*N;i++)if(cells[i]===1&&now-markAt[i]>420&&!claimed(i))pend.push(i);
@@ -1236,15 +1249,16 @@ function sapperTick(dt){
     if(phase!=='play')return;
   }
   let blank=0,pend=0;for(const v of cells){if(v===0)blank++;else if(v===1)pend++;}
-  const busy=sappers.some(s=>s.alive&&s.state!=='idle');
-  if(!blank&&!busy&&!bearers&&!casualties.length){doneHold+=dt;if(doneHold>(pend?2.2:0.9))startCharge();}
-  else doneHold=0;
+  const busy=fieldDone(dt,blank,pend);
+  // caught up: every mark they were sent for is done and squares are still unmapped -> fall back to Hold
+  if(sentWork&&blank&&!pend&&!busy&&!bearers&&!casualties.length&&sappers.some(s=>s.alive)){caughtT+=dt;if(caughtT>0.6)setHold('caught');}
+  else caughtT=0;
 }
 function finishWork(s){
   const i=s.job;s.job=-1;s.state='idle';
   if(cells[i]!==1){return;}
   if(isMine(i)){
-    cells[i]=4;s.alive=false;lostNames.push(s.name);
+    cells[i]=4;s.alive=false;lostNames.push(s.name);setHold('boom');
     const[x,y]=cellXY(i);boom(x,y);renderRoster();
     if(stats.medics>0){casualties.push({name:s.name,i});if(casualties.length===1)showCasualty();}
     else{killMan(s.name,i);checkAllDown();}
