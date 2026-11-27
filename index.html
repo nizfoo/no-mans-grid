@@ -240,6 +240,11 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .casualty button{font-size:14px;padding:7px 11px;background:var(--ink);color:var(--paper)}
 .casualty button.ghost{background:transparent;color:var(--ink)}
 .mancard .retire{grid-column:2;justify-self:start;margin-top:4px;font-size:13px;padding:5px 9px;background:transparent;color:var(--ink)}
+#dailyBtn{position:relative}
+#dailyBtn.due{background:var(--flare);color:var(--ink);animation:dglow 1.5s ease-in-out infinite}
+#dailyBtn.due::after{content:"";position:absolute;top:-5px;right:-5px;width:11px;height:11px;border-radius:50%;background:var(--signal);border:2px solid var(--ink)}
+@keyframes dglow{0%,100%{box-shadow:2px 2px 0 var(--ink),0 0 0 0 rgba(226,163,60,.0)}50%{box-shadow:2px 2px 0 var(--ink),0 0 14px 4px rgba(226,163,60,.75)}}
+@media (prefers-reduced-motion:reduce){#dailyBtn.due{animation:none}}
 #hap{position:fixed;left:-200px;top:0;width:1px;height:1px;opacity:0;overflow:hidden}
 @media (prefers-reduced-motion:reduce){#amb{display:none}#board.shake{animation:none}.send:not(:disabled){animation:none}}
 </style>
@@ -683,8 +688,17 @@ function recordDaily(won){
   const t=tally();log[fid.daily]={won,tries:tr[fid.daily],time:Math.floor(elapsed),mines:t.m,home:3-lostNames.filter(n=>!wounded.includes(n)).length,rows:rows.join('')};store.set('dailyLog',log);
   const st=store.get('streak',{last:null,n:0});const y=new Date();y.setDate(y.getDate()-1);
   if(won){st.n=st.last===dkey(y)?st.n+1:1;}else st.n=0;st.last=fid.daily;store.set('streak',st);
+  dailyBadge(false);
   if(won&&st.n%7===0){giveBomb(`${st.n} days running on the daily field`);saveStats();}
 }
+// the Daily button glows while today's field is still open and you're on the campaign
+function dailyBadge(arrive){
+  const b=$('dailyBtn'),due=mode!=='daily'&&!store.get('dailyLog',{})[today()];
+  b.classList.toggle('due',due);b.setAttribute('aria-label',due?"Daily: today's field is open":(mode==='daily'?'Back to the campaign':'Daily'));
+  if(due&&arrive&&store.get('onboarded',false)&&store.get('dailyNudge','')!==today()){store.set('dailyNudge',today());
+    const n=liveStreak();setTimeout(()=>{if(phase==='play')toast(n?`Today's daily field is open. Keep the ${n}-day run going.`:"Today's daily field is open. Tap Daily.",3600);},1300);}
+}
+setInterval(()=>{try{dailyBadge(false);}catch(e){}},60000);
 function liveStreak(){const st=store.get('streak',{last:null,n:0});const y=new Date();y.setDate(y.getDate()-1);return(st.last===today()||st.last===dkey(y))?st.n:0;}
 function shareText(){
   const r=fid&&fid.daily?store.get('dailyLog',{})[fid.daily]:null;if(!r)return'';const st=store.get('streak',{n:0});
@@ -738,7 +752,7 @@ function nextField(){
 // missions 1-50 climb from 5×5 to 9×9; after that the size is drawn at random, leaning large
 // Missions 1-50 use hand-picked boards: graded by the solver, then ordered so difficulty climbs smoothly within each board size
 const MISSION_SEEDS=[5007, 5009, 5015, 5505, 5429, 5596, 5521, 5543, 6392, 6189, 6120, 6209, 6406, 6099, 6378, 6089, 6053, 6574, 7542, 7376, 7380, 7557, 7590, 7235, 7298, 7297, 7250, 7269, 7381, 7076, 8385, 8581, 8030, 8225, 8148, 8040, 8400, 8052, 8486, 8354, 8093, 8165, 9334, 9293, 9202, 9310, 9590, 9085, 9254, 9410];
-const BUILD='33 · auto hold';
+const BUILD='34 · daily glow';
 const GRADES=['','I','II','III','IV','V','VI'];
 // after 50: a steady mix of grade III, IV and V
 function lateTarget(m){const r=mulberry32(m*977+5)();return r<.4?3:r<.8?4:5;}
@@ -789,7 +803,7 @@ function newField(opts={}){
   else if(fid.daily&&dailyTries(fid.daily)&&!restored)setTimeout(()=>toast(`Attempt ${dailyTries(fid.daily)+1} on today's field. It isn't lost until you stop.`),400);
   $('clock').textContent=fmt(elapsed);
   renderRoster();layout();initSappers();hud();
-  $('dailyBtn').textContent=mode==='daily'?'Campaign':'Daily';
+  $('dailyBtn').textContent=mode==='daily'?'Campaign':'Daily';dailyBadge(true);
   if(opts.brief&&!restored&&!store.get('onboarded',false)&&mode==='campaign')showOnboarding();
 }
 function assignTerrain(rng){
