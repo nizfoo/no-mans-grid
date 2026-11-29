@@ -245,6 +245,28 @@ button:disabled{opacity:.4;cursor:not-allowed}
 #dailyBtn.due::after{content:"";position:absolute;top:-5px;right:-5px;width:11px;height:11px;border-radius:50%;background:var(--signal);border:2px solid var(--ink)}
 @keyframes dglow{0%,100%{box-shadow:2px 2px 0 var(--ink),0 0 0 0 rgba(226,163,60,.0)}50%{box-shadow:2px 2px 0 var(--ink),0 0 14px 4px rgba(226,163,60,.75)}}
 @media (prefers-reduced-motion:reduce){#dailyBtn.due{animation:none}}
+/* small screens (Display Zoom, larger text, SE-size phones): give the height to the board */
+.rule.vet{display:none}
+@media (max-width:380px){
+  header{display:grid;grid-template-columns:1fr;gap:5px}
+  header>div:first-child{display:contents}
+  h1{order:1;font-size:30px;white-space:nowrap}
+  h1 span{display:inline}
+  .hdr-r{order:2;flex-wrap:nowrap;justify-content:stretch;gap:6px}
+  .hdr-r button{flex:1;padding:5px 6px;font-size:13.5px}
+  .sheet,.metar{order:3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:0}
+  .sheet{font-size:11px}.metar{font-size:10px}
+  .app{gap:7px;padding-block:6px 8px}
+  .roster{font-size:11.5px;gap:2px 8px}
+  .meters{font-size:13px;gap:9px}
+  .rule{font-size:11.5px}
+  .controls{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto auto auto;gap:5px}
+  .controls button{padding:6px 7px;font-size:13px}
+  .bomb{padding-inline:5px;gap:2px}
+  .hold{font-size:17px}
+  .state{font-size:13px;padding:4px 6px}
+}
+@media (max-height:620px){.metar{display:none}}
 #hap{position:fixed;left:-200px;top:0;width:1px;height:1px;opacity:0;overflow:hidden}
 @media (prefers-reduced-motion:reduce){#amb{display:none}#board.shake{animation:none}.send:not(:disabled){animation:none}}
 </style>
@@ -285,7 +307,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
     <div class="hurry" id="hurry" hidden>Tap to hurry them</div>
   </div>
 
-  <div class="rule"><b>Tap</b> marks clear · <b>double-tap</b> or <b>long-press</b> flags a mine · <b>drag</b> marks several. Sappers clear your marks as you go; <b>Hold</b> stops them, <b>Go</b> sends them.</div>
+  <div class="rule" id="rule"><b>Tap</b> marks clear · <b>double-tap</b> or <b>long-press</b> flags a mine · <b>drag</b> marks several. Sappers clear your marks as you go; <b>Hold</b> stops them, <b>Go</b> sends them.</div>
 
   <div class="controls">
     <button id="undo">Undo</button>
@@ -752,7 +774,7 @@ function nextField(){
 // missions 1-50 climb from 5×5 to 9×9; after that the size is drawn at random, leaning large
 // Missions 1-50 use hand-picked boards: graded by the solver, then ordered so difficulty climbs smoothly within each board size
 const MISSION_SEEDS=[5007, 5009, 5015, 5505, 5429, 5596, 5521, 5543, 6392, 6189, 6120, 6209, 6406, 6099, 6378, 6089, 6053, 6574, 7542, 7376, 7380, 7557, 7590, 7235, 7298, 7297, 7250, 7269, 7381, 7076, 8385, 8581, 8030, 8225, 8148, 8040, 8400, 8052, 8486, 8354, 8093, 8165, 9334, 9293, 9202, 9310, 9590, 9085, 9254, 9410];
-const BUILD='34 · daily glow';
+const BUILD='35 · small screens';
 const GRADES=['','I','II','III','IV','V','VI'];
 // after 50: a steady mix of grade III, IV and V
 function lateTarget(m){const r=mulberry32(m*977+5)();return r<.4?3:r<.8?4:5;}
@@ -831,7 +853,7 @@ function renderRoster(){$('roster').innerHTML=roster.map(n=>`<span class="${woun
 function medicHud(){const b=$('medicBtn');b.innerHTML=medicArt(20)+'×'+stats.medics;b.classList.toggle('none',!stats.medics);b.classList.toggle('ready',!!casualties.length);}
 function intelHud(){medicHud();const b=$('intelBtn');b.innerHTML=intelArt(20)+'×'+stats.intel;b.classList.toggle('none',!stats.intel);b.disabled=phase!=='play';}
 function bombHud(){intelHud();const b=$('bombBtn');b.innerHTML=bombArt(20)+'×'+stats.bombs;b.classList.toggle('none',!stats.bombs);b.setAttribute('aria-pressed',String(arming));b.disabled=phase!=='play'||!!lob;}
-function hud(){bombHud();
+function hud(){bombHud();$('rule').classList.toggle('vet',(stats.taken||0)>=3);
   let f=0,l=0,q=0;for(const v of cells){if(v===2)f++;else if(v===0)l++;else if(v===1)q++;}
   $('flags').textContent=`${f}/${N}`;$('left').textContent=String(l);
   const st=$('state');
