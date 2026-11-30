@@ -760,12 +760,14 @@ function showLedger(){
     <div class="acts">${mode==='daily'?'<button class="ghost" id="lgCamp">Back to the campaign</button>':'<button class="ghost" id="lgClose">Back to the campaign</button>'}${done?'<button class="ghost" id="share">Copy result</button>':`<button id="lgGo">${mode!=='daily'?"Take today's field":phase==='done'?"Retry today's field":"Back to today's field"}</button>`}</div>
   </div></div>`;
   if(done){const keep=fid;fid={daily:tk};wireShare();fid=keep;}
-  const go=$('lgGo');if(go)go.onclick=()=>{pg.hidden=true;if(mode==='daily'&&phase==='done'){restartMission();return;}if(mode!=='daily'){mode='daily';store.set('mode',mode);N=7;newField({brief:true});}};
+  const go=$('lgGo');if(go)go.onclick=()=>{pg.hidden=true;if(mode==='daily'&&phase==='done'){restartMission();return;}if(mode!=='daily'){save();mode='daily';store.set('mode',mode);N=7;newField({brief:true});}};
   const cl=$('lgClose');if(cl)cl.onclick=()=>{pg.hidden=true;};
-  const cp=$('lgCamp');if(cp)cp.onclick=()=>{pg.hidden=true;mode='campaign';store.set('mode',mode);N=sizeFor(field);newField({brief:true});};
+  const cp=$('lgCamp');if(cp)cp.onclick=()=>{pg.hidden=true;save();mode='campaign';store.set('mode',mode);N=sizeFor(field);newField({brief:true});};
 }
+// campaign and daily keep separate saved boards, so hopping between them loses nothing
+function boardKey(){return mode==='daily'?'boardD':'board';}
 function nextField(){
-  store.set('board',null);$('page').hidden=true;
+  store.set(boardKey(),null);$('page').hidden=true;
   if(mode==='daily'){mode='campaign';store.set('mode',mode);N=sizeFor(field);}
   else{field++;store.set('mission',field);N=sizeFor(field);}
   newField({brief:true,fresh:true});
@@ -774,7 +776,7 @@ function nextField(){
 // missions 1-50 climb from 5×5 to 9×9; after that the size is drawn at random, leaning large
 // Missions 1-50 use hand-picked boards: graded by the solver, then ordered so difficulty climbs smoothly within each board size
 const MISSION_SEEDS=[5007, 5009, 5015, 5505, 5429, 5596, 5521, 5543, 6392, 6189, 6120, 6209, 6406, 6099, 6378, 6089, 6053, 6574, 7542, 7376, 7380, 7557, 7590, 7235, 7298, 7297, 7250, 7269, 7381, 7076, 8385, 8581, 8030, 8225, 8148, 8040, 8400, 8052, 8486, 8354, 8093, 8165, 9334, 9293, 9202, 9310, 9590, 9085, 9254, 9410];
-const BUILD='35 · small screens';
+const BUILD='36 · separate saves';
 const GRADES=['','I','II','III','IV','V','VI'];
 // after 50: a steady mix of grade III, IV and V
 function lateTarget(m){const r=mulberry32(m*977+5)();return r<.4?3:r<.8?4:5;}
@@ -810,15 +812,15 @@ function newField(opts={}){
   arming=false;lob=null;wounded=[];casualties=[];bearers=null;$('casualty').hidden=true;uncut=new Set();intelHL=null;$('intel').hidden=true;$('intelPill').hidden=true;roster=squad();fieldEdited=false;startTrio=roster.slice().sort().join('|');
   cells=new Uint8Array(N*N);markT=new Float64Array(N*N);markAt=new Float64Array(N*N);seq=0;lostNames=[];undo=[];phase='play';troops=null;fx=[];ripples=[];outcome=null;banner=null;doneHold=0;stallT=0;
   stopTimer();elapsed=0;t0=null;
-  const saved=store.get('board',null);
+  const saved=store.get(boardKey(),null);
   let restored=false;
   if(!opts.fresh&&saved&&saved.N===N&&saved.key===fid.key&&saved.cells&&saved.cells.length===N*N){
-    cells=Uint8Array.from(saved.cells);if(saved.roster&&saved.roster.every(n=>man(n)))roster=saved.roster;lostNames=(saved.lost||[]).filter(n=>roster.includes(n));wounded=(saved.wounded||[]).filter(n=>lostNames.includes(n));elapsed=saved.elapsed||0;restored=true;
+    cells=Uint8Array.from(saved.cells);if(saved.roster&&saved.roster.every(n=>man(n)&&(onLine(man(n))||(saved.lost||[]).includes(n))))roster=saved.roster; // anyone lost on the other board since gets replacedlostNames=(saved.lost||[]).filter(n=>roster.includes(n));wounded=(saved.wounded||[]).filter(n=>lostNames.includes(n));elapsed=saved.elapsed||0;restored=true;
     for(let i=0;i<N*N;i++)if(cells[i]===1)markT[i]=++seq;
   }
   grade=rateBoard(P.reg,N).level;
   // every new field starts on Hold: the men wait in the trench until the Lieutenant gives the word
-  if(!restored){holding=true;store.set('hold',true);}
+  holding=true;store.set('hold',true); // a picked-up board starts on Hold too
   if(!restored&&!store.get('goTip',false)&&store.get('onboarded',false))setTimeout(()=>{if(phase==='play'&&holding){store.set('goTip',true);toast('Your sappers are holding in the trench. Mark what you are sure of, then tap Go.',4500);}},700);
   $('sheet').textContent=`Sheet 57c · ${fid.label} · ${N}×${N} · Grade ${GRADES[Math.min(grade,6)]}`;
   if(fid.daily&&store.get('dailyLog',{})[fid.daily]&&!restored)setTimeout(()=>toast("Today's field is taken. Replays won't change the record."),400);
@@ -848,7 +850,7 @@ function initSappers(){
   sappers=alive.map((name,k)=>{const col=Math.round((k+1)*(N-1)/(alive.length+1));
     const m=man(name);return{name,cutCol:-1,rank:m?rankIdx(m):0,col,x:x0+col*cell+cell/2,y:trenchY(),at:-1,pts:[],wp:[],job:-1,state:'idle',workT:0,ph:Math.random()*6,dir:1,alive:true,returning:false};});
 }
-function save(){if(phase!=='play')return;store.set('board',{key:fid.key,N,cells:Array.from(cells),roster,lost:lostNames,wounded,elapsed:t0!==null?(performance.now()-t0)/1000:elapsed});}
+function save(){if(phase!=='play')return;store.set(boardKey(),{key:fid.key,N,cells:Array.from(cells),roster,lost:lostNames,wounded,elapsed:t0!==null?(performance.now()-t0)/1000:elapsed});}
 function renderRoster(){$('roster').innerHTML=roster.map(n=>`<span class="${wounded.includes(n)?'wounded':lostNames.includes(n)?'lost':''}">${title(n)}${stripes(n)}</span>`).join('');}
 function medicHud(){const b=$('medicBtn');b.innerHTML=medicArt(20)+'×'+stats.medics;b.classList.toggle('none',!stats.medics);b.classList.toggle('ready',!!casualties.length);}
 function intelHud(){medicHud();const b=$('intelBtn');b.innerHTML=intelArt(20)+'×'+stats.intel;b.classList.toggle('none',!stats.intel);b.disabled=phase!=='play';}
@@ -1191,7 +1193,7 @@ function coach(k,msg){if(mode!=='campaign'||field>3)return;const c=store.get('co
 $('undo').onclick=()=>{if(phase!=='play')return;const ch=undo.pop();if(!ch){toast('Nothing to undo.');return;}fieldEdited=true;
   const before=ch.filter(([i])=>locked(i)).length;revert(ch);lastTap=null;if(before)toast('Cleared ground stays cleared.');hud();save();draw();settle();};
 $('restart').onclick=()=>{restartMission();save();};
-$('dailyBtn').onclick=()=>{if(phase==='charge')return;if(mode==='daily'){$('page').hidden=true;mode='campaign';store.set('mode',mode);N=sizeFor(field);newField({brief:true});}else showLedger();};
+$('dailyBtn').onclick=()=>{if(phase==='charge')return;if(mode==='daily'){$('page').hidden=true;save();mode='campaign';store.set('mode',mode);N=sizeFor(field);newField({brief:true});}else showLedger();};
 $('coBtn').onclick=showCompany;
 $('briefBtn').onclick=()=>showOnboarding();
 $('holdBtn').onclick=()=>{
@@ -1384,7 +1386,7 @@ function settle(){ // reduced motion: resolve sapper work at once
 function tally(){let m=0,f=0;for(let i=0;i<N*N;i++){if(cells[i]===6)m++;else if(cells[i]===2){if(isMine(i))m++;else f++;}}return{m,f};}
 function fieldLost(){
   issueLog=[];
-  phase='done';stopTimer();store.set('board',null);
+  phase='done';stopTimer();store.set(boardKey(),null);
   const t=tally();outcome={fail:true,lost:lostNames.filter(n=>!wounded.includes(n)),wounded:wounded.slice(),mines:t.m,reveal:true};recordDaily(false);
   stats.failed++;stats.cleanRun=0;stats.trio={k:'',n:0};outcome.awards=checkMedals(outcome);outcome.issues=issueLog;saveStats();hud();setTimeout(showReport,1200);
 }
@@ -1414,7 +1416,7 @@ function pathHome(s){
 function mkLine(pts){const seg=[];let total=0;for(let k=1;k<pts.length;k++){const l=Math.hypot(pts[k][0]-pts[k-1][0],pts[k][1]-pts[k-1][1]);seg.push(l);total+=l;}return{pts,seg,total};}
 function pointAt(L,d){d=Math.max(0,Math.min(L.total,d));for(let k=0;k<L.seg.length;k++){if(d<=L.seg[k]){const t=L.seg[k]?d/L.seg[k]:0,a=L.pts[k],b=L.pts[k+1];return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];}d-=L.seg[k];}return L.pts[L.pts.length-1];}
 function startCharge(){
-  phase='charge';stopTimer();store.set('board',null);lastTap=null;hud();
+  phase='charge';stopTimer();store.set(boardKey(),null);lastTap=null;hud();
   const {cell,x0,strip,top}=geom;
   troops=[];
   for(let c=0;c<N;c++){const p=chargePath(c);if(!p)continue;
@@ -1920,10 +1922,10 @@ function showVictory(){
   haptic('heavy');
   $('view').onclick=()=>{pg.hidden=true;};
   const nx=$('next');if(nx)nx.onclick=nextField;const lg=$('ledger');if(lg)lg.onclick=showLedger;
-  const rt=$('retry');if(rt)rt.onclick=()=>{store.set('board',null);pg.hidden=true;newField({fresh:true});};
+  const rt=$('retry');if(rt)rt.onclick=()=>{store.set(boardKey(),null);pg.hidden=true;newField({fresh:true});};
 }
 function restartMission(){
-  if(phase==='charge')return;store.set('board',null);$('page').hidden=true;newField({fresh:true});
+  if(phase==='charge')return;store.set(boardKey(),null);$('page').hidden=true;newField({fresh:true});
   toast(mode==='daily'?'Daily field reset. Only your first finish counts.':`${fid.label} restarted. The fallen stay fallen.`);
 }
 function showCompany(){
