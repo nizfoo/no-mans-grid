@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box}body{margin:0;font:14px system-ui,-apple-system,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
-<title>No Man's Grid</title>
+<title>Mined the Gap</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Patrick+Hand+SC&family=Special+Elite&family=Barlow+Semi+Condensed:wght@400;600&display=swap">
@@ -282,7 +282,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <div class="app">
   <header>
     <div>
-      <h1>No Man's <span>Grid</span></h1>
+      <h1>Mined the <span>Gap</span></h1>
       <div class="sheet" id="sheet">Sheet 57c · Field 001</div>
       <div class="metar" id="metar"></div>
     </div>
@@ -731,7 +731,7 @@ function recordBadge(){const seen=store.get('rsmSeen',[]),due=rsmReady().some(m=
 function liveStreak(){const st=store.get('streak',{last:null,n:0});const y=new Date();y.setDate(y.getDate()-1);return(st.last===today()||st.last===dkey(y))?st.n:0;}
 function shareText(){
   const r=fid&&fid.daily?store.get('dailyLog',{})[fid.daily]:null;if(!r)return'';const st=store.get('streak',{n:0});
-  return `No Man's Grid · Daily ${prettyDate(fid.daily)}\nLINE TAKEN · ${fmt(r.time)}${r.tries>1?` · attempt ${r.tries}`:' · first attempt'}\nMines ${r.mines}/7 · Sappers home ${r.home}/3\n${r.rows}${st.n>1?`\nStreak: ${st.n} days`:''}`;
+  return `Mined the Gap · Daily ${prettyDate(fid.daily)}\nLINE TAKEN · ${fmt(r.time)}${r.tries>1?` · attempt ${r.tries}`:' · first attempt'}\nMines ${r.mines}/7 · Sappers home ${r.home}/3\n${r.rows}${st.n>1?`\nStreak: ${st.n} days`:''}`;
 }
 function wireShare(){
   const b=$('share');if(!b)return;
@@ -783,7 +783,7 @@ function nextField(){
 // missions 1-50 climb from 5×5 to 9×9; after that the size is drawn at random, leaning large
 // Missions 1-50 use hand-picked boards: graded by the solver, then ordered so difficulty climbs smoothly within each board size
 const MISSION_SEEDS=[5007, 5009, 5015, 5505, 5429, 5596, 5521, 5543, 6392, 6189, 6120, 6209, 6406, 6099, 6378, 6089, 6053, 6574, 7542, 7376, 7380, 7557, 7590, 7235, 7298, 7297, 7250, 7269, 7381, 7076, 8385, 8581, 8030, 8225, 8148, 8040, 8400, 8052, 8486, 8354, 8093, 8165, 9334, 9293, 9202, 9310, 9590, 9085, 9254, 9410];
-const BUILD='37 · retirement ceremony';
+const BUILD='38 · Mined the Gap';
 const GRADES=['','I','II','III','IV','V','VI'];
 // after 50: a steady mix of grade III, IV and V
 function lateTarget(m){const r=mulberry32(m*977+5)();return r<.4?3:r<.8?4:5;}
@@ -2005,7 +2005,7 @@ function showRetirement(m,awards,issues){
   const w=m.wounds||0;
   const line=w>=3?`${w} wound stripes and you still walked back every time. Go home, Sergeant Major. That's an order.`:m.fields>=300?`${m.fields} fields. Half this company learned the job by watching you. Go home, Sergeant Major.`:`You came out a sapper and you leave the best man on the line. Go home, Sergeant Major. You've earned it.`;
   const first=awards.some(a=>a.id==='longservice');
-  pg.innerHTML=`<div class="splash retiree"><div class="panel">${retireScene()}<h2 class="big">STOOD DOWN</h2></div>
+  pg.innerHTML=`<div class="splash retiree"><div class="panel">${retireScene()}<h2 class="big">STAND DOWN</h2></div>
     <div class="dialog under" id="rdlg"><span class="who">Maj. Ashworth, OC</span>${line}</div>
     <div class="medal">${medalArt(ls)}<div><div class="g">Long Service</div><div class="s">RSM ${m.name}${stripes(m.name)}. Retired with honours, ${prettyDate(today())}.</div></div></div>
     <div class="tiles">

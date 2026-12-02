@@ -1,6 +1,6 @@
 # Third-party notices
 
-No Man's Grid uses these fonts, loaded from Google Fonts:
+Mined the Gap uses these fonts, loaded from Google Fonts:
 
 | Font | Licence |
 |---|---|
